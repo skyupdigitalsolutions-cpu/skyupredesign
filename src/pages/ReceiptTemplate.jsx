@@ -166,6 +166,8 @@ const FromBlock = ({ data }) => (
       <div className="font-bold text-sm mb-2">FROM:</div>
       <div className="font-bold text-sm">{data.name}</div>
       <div className="text-sm whitespace-pre-line">{data.address}</div>
+      <div className="text-sm"><span className="font-bold">Email:</span> {data.email}</div>
+      <div className="text-sm"><span className="font-bold">Phone:</span> {data.phone}</div>
     </div>
     <div className="text-right">
       <div className="text-sm">

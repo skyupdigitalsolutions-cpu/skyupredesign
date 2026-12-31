@@ -152,7 +152,7 @@ function ItemsTable({ f, totals, rows, showTotals }) {
   const { subtotal, cgst, sgst, igst, grand } = totals;
   const taxRows = f.gstType === "inter" ? [["IGST @ 18%", igst]] : [["CGST @ 9%", cgst], ["SGST @ 9%", sgst]];
   const hasQty = f.items.some((it) => it.qty !== "");
-  const columns = [["SL.No.", "9%"], ["Description of Services", hasQty ? "39%" : "49%"], ["Tax Rate", "12%"],
+  const columns = [["SL.No.", "9%"], ["Description of Services", hasQty ? "51%" : "61%"],
     ...(hasQty ? [["Qty", "10%"]] : []), ["Rate", "15%"], ["Amount", "15%"]];
   const span = columns.length - 2;
 
@@ -178,7 +178,6 @@ function ItemsTable({ f, totals, rows, showTotals }) {
                 <td data-m="desc" style={{ ...cell, textAlign: "left", whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: `${LINE_H}px` }}>
                   {it.desc.slice(start, end).replace(/\n$/, "")}
                 </td>
-                <td style={cell}>{head && "18%"}</td>
                 {hasQty && <td style={cell}>{head && it.qty}</td>}
                 <td style={cell}>{head && it.rate !== "" && money(parseFloat(it.rate) || 0)}</td>
                 <td style={{ ...cell, fontWeight: 700 }}>{head && it.rate !== "" && money(itemAmount(it))}</td>

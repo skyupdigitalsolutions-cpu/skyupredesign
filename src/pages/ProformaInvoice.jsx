@@ -6,7 +6,6 @@ const COMPANY = {
   name: "Skyup Digital Solutions LLP",
   address: "Parinidhi #23, E Block,\n14A Main Road, 2nd Floor,\nSahakaranagar,\nBangalore - 560092",
   gstin: "29AFUFS6710E1ZJ",
-  pan: "AFUFS6710E",
   email: "contact@skyupdigitalsolutions.com",
   phone: "+91 8867867775",
 };
@@ -62,21 +61,13 @@ const todayISO = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split("T")[0];
 };
 
-// Indian financial year (April–March), e.g. "2026-27"
-const financialYear = (iso) => {
-  const [y, m] = (iso || todayISO()).split("-").map(Number);
-  const start = m >= 4 ? y : y - 1;
-  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
-};
-
-const invoiceNo = (f) => `SKYUP/PI/${financialYear(f.date)}/${f.serial}`;
 const blankItem = () => ({ desc: "", qty: "", rate: "" });
 const itemAmount = (it) => round2((it.qty === "" ? 1 : parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0));
 const initialForm = () => ({
-  serial: "001", date: todayISO(), validUntil: "", placeOfSupply: "Karnataka",
+  date: todayISO(), validUntil: "", placeOfSupply: "Karnataka",
   custName: "", address: "", gstin: "", contact: "", sac: "",
   gstType: "intra",
-  items: [blankItem()],
+  items: [blankItem()], notes: "",
 });
 
 // ── The document itself: same design as the regular invoice (ReceiptTemplate) ──
@@ -104,7 +95,10 @@ const Header = () => (
 );
 
 const Meta = ({ name, value }) => (
-  <div className="text-sm mb-1"><span className="font-semibold">{name}:</span> {value}</div>
+  <>
+    <span className="font-semibold">{name}</span>
+    <span>: {value}</span>
+  </>
 );
 
 function Parties({ f }) {
@@ -120,7 +114,6 @@ function Parties({ f }) {
         </div>
         <div className="text-right text-sm">
           <div><span className="font-bold">GST No:</span> {COMPANY.gstin}</div>
-          <div><span className="font-bold">PAN:</span> {COMPANY.pan}</div>
         </div>
       </div>
 
@@ -132,8 +125,7 @@ function Parties({ f }) {
           {f.contact && <div className="text-sm"><span className="font-bold">Contact:</span> {f.contact}</div>}
           {f.gstin && <div className="text-sm mt-2"><span className="font-bold">GST No:</span> {f.gstin}</div>}
         </div>
-        <div className="text-right min-w-[280px]">
-          <Meta name="Proforma Invoice No" value={invoiceNo(f)} />
+        <div className="grid grid-cols-[auto_auto] gap-x-2 gap-y-1 content-start text-sm text-left">
           {f.sac && <Meta name="HSN/SAC Number" value={f.sac} />}
           <Meta name="Date" value={showDate(f.date)} />
           {f.validUntil && <Meta name="Valid Until" value={showDate(f.validUntil)} />}
@@ -147,7 +139,7 @@ function Parties({ f }) {
 // Shown instead of FROM / TO on the following pages
 const ContStrip = ({ f }) => (
   <div className="flex justify-between gap-6 mb-4 px-[60px] text-sm">
-    <div><span className="font-semibold">Proforma Invoice No:</span> {invoiceNo(f)}</div>
+    <div><span className="font-semibold">Date:</span> {showDate(f.date)}</div>
     <div className="truncate"><span className="font-semibold">To:</span> {f.custName}</div>
   </div>
 );
@@ -157,7 +149,7 @@ function ItemsTable({ f, totals, rows, showTotals }) {
   const { subtotal, cgst, sgst, igst, grand } = totals;
   const taxRows = f.gstType === "inter" ? [["IGST @ 18%", igst]] : [["CGST @ 9%", cgst], ["SGST @ 9%", sgst]];
   const hasQty = f.items.some((it) => it.qty !== "");
-  const columns = [["SL.No.", "9%"], ["Description", hasQty ? "39%" : "49%"], ["Tax Rate", "12%"],
+  const columns = [["SL.No.", "9%"], ["Description of Services", hasQty ? "39%" : "49%"], ["Tax Rate", "12%"],
     ...(hasQty ? [["Qty", "10%"]] : []), ["Rate", "15%"], ["Amount", "15%"]];
   const span = columns.length - 2;
 
@@ -216,8 +208,14 @@ function ItemsTable({ f, totals, rows, showTotals }) {
 }
 
 // Terms, bank details and signature: always kept together at the bottom of the last page.
-const Footer = () => (
+const Footer = ({ notes }) => (
   <>
+    {notes.trim() && (
+      <div className="px-[60px] pt-2 mb-1">
+        <div className="font-bold text-sm mb-1">NOTES</div>
+        <div className="text-xs leading-4 whitespace-pre-wrap break-words">{notes.trim()}</div>
+      </div>
+    )}
     <div className="px-[60px] pt-2 mb-5">
       <div className="font-bold text-sm mb-1">TERMS &amp; CONDITIONS</div>
       {TERMS.map((t, i) => <div key={t} className="text-xs leading-4">{i + 1}. {t}</div>)}
@@ -230,6 +228,7 @@ const Footer = () => (
         <div><span className="font-semibold">Account No:</span> {BANK.accountNo}</div>
         <div><span className="font-semibold">IFSC Code:</span> {BANK.ifsc}</div>
         <div><span className="font-semibold">Branch:</span> {BANK.branch}</div>
+        <div><span className="font-semibold">Note:</span> Payment Beyond 30 Days Will Attract 18% Interest</div>
       </div>
       <img src="/images/signature.webp" className="w-[280px]" alt="Thank You" />
     </div>
@@ -375,7 +374,7 @@ export function ProformaInvoice() {
   const download = async () => {
     setDownloading(true);
     try {
-      await generatePDF([...docRef.current.querySelectorAll("[data-page]")], invoiceNo(f), { pageWidth: 210 });
+      await generatePDF([...docRef.current.querySelectorAll("[data-page]")], `Proforma ${f.custName} ${showDate(f.date)}`.replace(/[^\p{L}\p{M}\p{N}]+/gu, "_"), { pageWidth: 210 });
     } finally {
       setDownloading(false);
     }
@@ -395,9 +394,8 @@ export function ProformaInvoice() {
       <div className="flex-1 min-h-0 overflow-auto lg:flex lg:overflow-hidden">
         <div className="bg-white p-4 lg:w-96 lg:shrink-0 lg:overflow-y-auto">
           <div className="grid grid-cols-2 gap-x-3">
-            <Field title="Serial No."><input className={input} value={f.serial} onChange={set("serial")} /></Field>
             <Field title="Date"><input type="date" className={input} value={f.date} onChange={set("date")} /></Field>
-            <Field title="Valid Until"><input type="date" className={input} value={f.validUntil} onChange={set("validUntil")} /></Field>
+            <Field title="Valid Until (optional)"><input type="date" className={input} value={f.validUntil} onChange={set("validUntil")} /></Field>
             <Field title="Place of Supply"><input className={input} value={f.placeOfSupply} onChange={setPlace} /></Field>
           </div>
 
@@ -423,6 +421,7 @@ export function ProformaInvoice() {
           ))}
           <button onClick={() => setF((p) => ({ ...p, items: [...p.items, blankItem()] }))} className="w-full mb-3 py-2 rounded-lg border-2 border-dashed border-blue-600 text-blue-700 text-sm font-bold">+ Add Service</button>
 
+          <Field title="Notes (optional)"><textarea rows={3} className={input} value={f.notes} onChange={set("notes")} /></Field>
           <Field title="HSN/SAC Number"><input className={input} value={f.sac} onChange={set("sac")} /></Field>
           <Field title="GST Type">
             <select className={input} value={f.gstType} onChange={set("gstType")}>
@@ -437,7 +436,7 @@ export function ProformaInvoice() {
             <div data-m="first" style={{ display: "flow-root" }}><Header /><Parties f={f} /></div>
             <div data-m="cont" style={{ display: "flow-root" }}><Header /><ContStrip f={f} /></div>
             <ItemsTable f={f} totals={totals} rows={f.items.map((_, i) => ({ i }))} showTotals />
-            <div data-m="footer" style={{ display: "flow-root" }}><Footer /></div>
+            <div data-m="footer" style={{ display: "flow-root" }}><Footer notes={f.notes} /></div>
           </div>
         </div>
 
@@ -453,7 +452,7 @@ export function ProformaInvoice() {
                     <Header />
                     {n === 0 ? <Parties f={f} /> : <ContStrip f={f} />}
                     {(pg.rows.length > 0 || pg.totals) && <ItemsTable f={f} totals={totals} rows={pg.rows} showTotals={pg.totals} />}
-                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer /></div>}
+                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer notes={f.notes} /></div>}
                   </div>
                 ))}
               </div>

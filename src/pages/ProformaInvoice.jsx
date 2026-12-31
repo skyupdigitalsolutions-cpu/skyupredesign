@@ -145,13 +145,7 @@ function Parties({ f }) {
   );
 }
 
-// Shown instead of FROM / TO on the following pages
-const ContStrip = ({ f }) => (
-  <div className="flex justify-between gap-6 mb-4 px-[60px] text-sm">
-    <div><span className="font-semibold">PI No:</span> {invoiceNo(f)}</div>
-    <div className="truncate"><span className="font-semibold">To:</span> {f.custName}</div>
-  </div>
-);
+const CONT_TOP = 40; // top space on the following pages
 
 // Items from..to, plus the totals rows on the page that carries them
 function ItemsTable({ f, totals, rows, showTotals }) {
@@ -165,13 +159,14 @@ function ItemsTable({ f, totals, rows, showTotals }) {
   return (
     <div className="px-[60px]">
       <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", textAlign: "center" }}>
-        <thead data-m="thead">
+        <colgroup>{columns.map(([name, width]) => <col key={name} style={{ width }} />)}</colgroup>
+        {rows.length > 0 && <thead data-m="thead">
           <tr style={{ backgroundColor: "#fed7aa" }}>
             {columns.map(([name, width]) => (
               <th key={name} style={{ border: BORDER, padding: "8px 2px", width, fontSize: 14, whiteSpace: "nowrap" }}>{name}</th>
             ))}
           </tr>
-        </thead>
+        </thead>}
         <tbody>
           {rows.map(({ i, start = 0, end }) => {
             const it = f.items[i];
@@ -217,18 +212,22 @@ function ItemsTable({ f, totals, rows, showTotals }) {
 }
 
 // Terms, bank details and signature: always kept together at the bottom of the last page.
-const Footer = ({ notes }) => (
-  <>
+const Terms = ({ notes }) => (
+  <div style={{ display: "flow-root" }}>
     {notes.trim() && (
       <div className="px-[60px] pt-2 mb-1">
         <div className="font-bold text-sm mb-1">NOTES</div>
         <div className="text-xs leading-4 whitespace-pre-wrap break-words">{notes.trim()}</div>
       </div>
     )}
-    <div className="px-[60px] pt-2 mb-5">
+    <div className="px-[60px] pt-5 mb-5">
       <div className="font-bold text-sm mb-1">TERMS &amp; CONDITIONS</div>
       {TERMS.map((t, i) => <div key={t} className="text-xs leading-4">{i + 1}. {t}</div>)}
     </div>
+  </div>
+);
+
+const Bank = () => (
     <div className="flex justify-between items-end">
       <div className="flex-1 pb-4 px-[60px] text-sm">
         <div className="font-bold mb-1">BANK DETAILS FOR PAYMENT</div>
@@ -241,7 +240,6 @@ const Footer = ({ notes }) => (
       </div>
       <img src="/images/signature.webp" className="w-[280px]" alt="Thank You" />
     </div>
-  </>
 );
 
 // Character positions where each visual line of a description starts
@@ -271,7 +269,7 @@ function planPages(m) {
   let page, used;
   const newPage = () => {
     used = (pages.length === 0 ? m.firstTop : m.contTop);
-    page = { rows: [], totals: false, footer: false };
+    page = { rows: [], totals: false, terms: false, bank: false };
     pages.push(page);
   };
   newPage();
@@ -296,14 +294,14 @@ function planPages(m) {
     }
   });
 
-  if (used + m.totals > limit) {
-    newPage();
-    used += m.thead;
-  }
+  if (used + m.totals > limit) newPage();
   page.totals = true;
   used += m.totals;
-  if (used + m.footer > limit) newPage();
-  page.footer = true;
+  if (used + m.terms > limit) newPage();
+  page.terms = true;
+  used += m.terms;
+  if (used + m.bank > limit) newPage();
+  page.bank = true;
   return pages;
 }
 
@@ -327,7 +325,7 @@ export function ProformaInvoice() {
   const paneRef = useRef(null);
   const docRef = useRef(null);
   const measureRef = useRef(null);
-  const [pages, setPages] = useState([{ rows: [{ i: 0 }], totals: true, footer: true }]);
+  const [pages, setPages] = useState([{ rows: [{ i: 0 }], totals: true, terms: true, bank: true }]);
 
   // Shrink the A4 preview to fit the pane; the PDF is still captured full size.
   useEffect(() => {
@@ -366,7 +364,7 @@ export function ProformaInvoice() {
       if (!root) return;
       const h = (name) => root.querySelector(`[data-m="${name}"]`).getBoundingClientRect().height;
       const next = planPages({
-        firstTop: h("first"), contTop: h("cont"), thead: h("thead"), totals: h("totals"), footer: h("footer"),
+        firstTop: h("first"), contTop: CONT_TOP, thead: h("thead"), totals: h("totals"), terms: h("terms"), bank: h("bank"),
         items: [...root.querySelectorAll('[data-m="item"]')].map((el) => ({
           height: el.getBoundingClientRect().height,
           starts: lineStarts(el.querySelector('[data-m="desc"]')),
@@ -444,9 +442,9 @@ export function ProformaInvoice() {
         <div aria-hidden="true" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, overflow: "hidden", visibility: "hidden" }}>
           <div ref={measureRef} style={{ width: 794, color: "#000", fontFamily: "Arial, sans-serif" }}>
             <div data-m="first" style={{ display: "flow-root" }}><Header /><Parties f={f} /></div>
-            <div data-m="cont" style={{ display: "flow-root" }}><Header /><ContStrip f={f} /></div>
             <ItemsTable f={f} totals={totals} rows={f.items.map((_, i) => ({ i }))} showTotals />
-            <div data-m="footer" style={{ display: "flow-root" }}><Footer notes={f.notes} /></div>
+            <div data-m="terms"><Terms notes={f.notes} /></div>
+            <div data-m="bank" style={{ display: "flow-root" }}><Bank /></div>
           </div>
         </div>
 
@@ -456,13 +454,10 @@ export function ProformaInvoice() {
               <div ref={docRef}>
                 {pages.map((pg, n) => (
                   <div key={n} data-page style={{ ...pageStyle, position: "relative", marginTop: n ? 16 : 0 }}>
-                    {pages.length > 1 && (
-                      <div style={{ position: "absolute", top: 16, right: 60, fontSize: 11, color: "#6b7280" }}>Page {n + 1} of {pages.length}</div>
-                    )}
-                    <Header />
-                    {n === 0 ? <Parties f={f} /> : <ContStrip f={f} />}
+                    {n === 0 ? <><Header /><Parties f={f} /></> : <div style={{ height: CONT_TOP }} />}
                     {(pg.rows.length > 0 || pg.totals) && <ItemsTable f={f} totals={totals} rows={pg.rows} showTotals={pg.totals} />}
-                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer notes={f.notes} /></div>}
+                    {pg.terms && <Terms notes={f.notes} />}
+                    {pg.bank && <Bank />}
                   </div>
                 ))}
               </div>

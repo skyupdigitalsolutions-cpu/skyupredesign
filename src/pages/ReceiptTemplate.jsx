@@ -307,6 +307,8 @@ function RowView({ row, data, openTop, openBottom, dataR }) {
           style={cs({
             fontSize: "13px", textAlign: "left", verticalAlign: "top",
             whiteSpace: "pre-wrap", wordBreak: "break-word", color: "#374151",
+            // no rule inside the empty area beside Total / CGST / SGST / IGST
+            ...(!data.note && (data.cgst > 0 || data.sgst > 0 || data.igst > 0) ? { borderBottom: "none" } : {}),
           })}
         >
           {data.note ? (
@@ -330,7 +332,13 @@ function RowView({ row, data, openTop, openBottom, dataR }) {
     }[row.kind];
     return (
       <tr {...trProps}>
-        <td colSpan="4" style={cs()}></td>
+        <td
+          colSpan="4"
+          style={cs({
+            ...(!data.note || row.kind !== (data.cgst > 0 ? "cgst" : data.sgst > 0 ? "sgst" : "igst") ? { borderTop: "none" } : {}),
+            ...(row.kind !== (data.igst > 0 ? "igst" : data.sgst > 0 ? "sgst" : "cgst") ? { borderBottom: "none" } : {}),
+          })}
+        ></td>
         <td style={cs(lbl)}>{cfg[0]}</td>
         <td style={cs(val)}>{cfg[1]}</td>
       </tr>

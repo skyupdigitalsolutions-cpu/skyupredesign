@@ -218,7 +218,7 @@ function ItemsTable({ f, totals, rows, showTotals }) {
 // Terms, bank details and signature: always kept together at the bottom of the last page.
 const Footer = () => (
   <>
-    <div className="px-[60px] pt-2 mb-1">
+    <div className="px-[60px] pt-2 mb-5">
       <div className="font-bold text-sm mb-1">TERMS &amp; CONDITIONS</div>
       {TERMS.map((t, i) => <div key={t} className="text-xs leading-4">{i + 1}. {t}</div>)}
     </div>

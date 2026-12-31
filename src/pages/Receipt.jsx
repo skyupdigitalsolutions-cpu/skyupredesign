@@ -94,6 +94,8 @@ const COMPANY_DETAILS = {
   name: "Skyup Digital Solutions LLP",
   address: "Parinidhi #23, E Block,\n14A Main Road, 2nd Floor,\nSahakaranagar,\nBangalore - 560092",
   gstNo: "29AFUFS6710E1ZJ",
+  email: "contact@skyupdigitalsolutions.com",
+  phone: "+91 8867867775",
   bankDetails: {
     bankName: "Kotak Mahindra Bank",
     accountName: "SKYUP DIGITAL SOLUTIONS LLP",
@@ -1295,6 +1297,15 @@ export function Receipt() {
                       d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   Export Service Invoice
+                </button>
+                <button onClick={() => navigate("/admin/proforma-invoice")}
+                  title="Open the Proforma Invoice generator"
+                  className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-5 rounded-lg transition shadow-sm hover:shadow-md text-sm">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                  </svg>
+                  Proforma Invoice
                 </button>
                 <button onClick={() => setShowReceiptList(true)}
                   className="flex items-center gap-2 bg-gray-800 hover:bg-gray-900 text-white font-semibold py-2.5 px-5 rounded-lg transition shadow-sm hover:shadow-md text-sm">

@@ -235,7 +235,6 @@ const Bank = () => (
         <div><span className="font-semibold">Account No:</span> {BANK.accountNo}</div>
         <div><span className="font-semibold">IFSC Code:</span> {BANK.ifsc}</div>
         <div><span className="font-semibold">Branch:</span> {BANK.branch}</div>
-        <div><span className="font-semibold">Note:</span> Payment Beyond 30 Days Will Attract 18% Interest</div>
       </div>
       <img src="/images/signature.webp" className="w-[280px]" alt="Thank You" />
     </div>

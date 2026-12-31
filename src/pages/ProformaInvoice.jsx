@@ -61,10 +61,18 @@ const todayISO = () => {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split("T")[0];
 };
 
+// Indian financial year (April–March), e.g. "2026-27"
+const financialYear = (iso) => {
+  const [y, m] = (iso || todayISO()).split("-").map(Number);
+  const start = m >= 4 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+};
+
+const invoiceNo = (f) => `SKYUP/SDS/PI/${financialYear(f.date)}/${f.serial}`;
 const blankItem = () => ({ desc: "", qty: "", rate: "" });
 const itemAmount = (it) => round2((it.qty === "" ? 1 : parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0));
 const initialForm = () => ({
-  date: todayISO(), validUntil: "", placeOfSupply: "Karnataka",
+  serial: "001", date: todayISO(), validUntil: "", placeOfSupply: "Karnataka",
   custName: "", address: "", gstin: "", contact: "", sac: "",
   gstType: "intra",
   items: [blankItem()], notes: "",
@@ -127,6 +135,7 @@ function Parties({ f }) {
         </div>
         <div className="grid grid-cols-[auto_auto] gap-x-2 gap-y-1 content-start text-sm text-left">
           {f.sac && <Meta name="HSN/SAC Number" value={f.sac} />}
+          <Meta name="Proforma Invoice No" value={invoiceNo(f)} />
           <Meta name="Date" value={showDate(f.date)} />
           {f.validUntil && <Meta name="Valid Until" value={showDate(f.validUntil)} />}
           {f.placeOfSupply && <Meta name="Place of Supply" value={f.placeOfSupply} />}
@@ -139,7 +148,7 @@ function Parties({ f }) {
 // Shown instead of FROM / TO on the following pages
 const ContStrip = ({ f }) => (
   <div className="flex justify-between gap-6 mb-4 px-[60px] text-sm">
-    <div><span className="font-semibold">Date:</span> {showDate(f.date)}</div>
+    <div><span className="font-semibold">Proforma Invoice No:</span> {invoiceNo(f)}</div>
     <div className="truncate"><span className="font-semibold">To:</span> {f.custName}</div>
   </div>
 );
@@ -208,7 +217,7 @@ function ItemsTable({ f, totals, rows, showTotals }) {
 }
 
 // Terms, bank details and signature: always kept together at the bottom of the last page.
-const Footer = ({ notes }) => (
+const Footer = ({ notes, number }) => (
   <>
     {notes.trim() && (
       <div className="px-[60px] pt-2 mb-1">
@@ -228,6 +237,7 @@ const Footer = ({ notes }) => (
         <div><span className="font-semibold">Account No:</span> {BANK.accountNo}</div>
         <div><span className="font-semibold">IFSC Code:</span> {BANK.ifsc}</div>
         <div><span className="font-semibold">Branch:</span> {BANK.branch}</div>
+        <div><span className="font-semibold">Payment Reference:</span> {number}</div>
         <div><span className="font-semibold">Note:</span> Payment Beyond 30 Days Will Attract 18% Interest</div>
       </div>
       <img src="/images/signature.webp" className="w-[280px]" alt="Thank You" />
@@ -374,7 +384,7 @@ export function ProformaInvoice() {
   const download = async () => {
     setDownloading(true);
     try {
-      await generatePDF([...docRef.current.querySelectorAll("[data-page]")], `Proforma ${f.custName} ${showDate(f.date)}`.replace(/[^\p{L}\p{M}\p{N}]+/gu, "_"), { pageWidth: 210 });
+      await generatePDF([...docRef.current.querySelectorAll("[data-page]")], invoiceNo(f), { pageWidth: 210 });
     } finally {
       setDownloading(false);
     }
@@ -394,6 +404,7 @@ export function ProformaInvoice() {
       <div className="flex-1 min-h-0 overflow-auto lg:flex lg:overflow-hidden">
         <div className="bg-white p-4 lg:w-96 lg:shrink-0 lg:overflow-y-auto">
           <div className="grid grid-cols-2 gap-x-3">
+            <Field title="Serial No."><input className={input} value={f.serial} onChange={set("serial")} /></Field>
             <Field title="Date"><input type="date" className={input} value={f.date} onChange={set("date")} /></Field>
             <Field title="Valid Until (optional)"><input type="date" className={input} value={f.validUntil} onChange={set("validUntil")} /></Field>
             <Field title="Place of Supply"><input className={input} value={f.placeOfSupply} onChange={setPlace} /></Field>
@@ -436,7 +447,7 @@ export function ProformaInvoice() {
             <div data-m="first" style={{ display: "flow-root" }}><Header /><Parties f={f} /></div>
             <div data-m="cont" style={{ display: "flow-root" }}><Header /><ContStrip f={f} /></div>
             <ItemsTable f={f} totals={totals} rows={f.items.map((_, i) => ({ i }))} showTotals />
-            <div data-m="footer" style={{ display: "flow-root" }}><Footer notes={f.notes} /></div>
+            <div data-m="footer" style={{ display: "flow-root" }}><Footer notes={f.notes} number={invoiceNo(f)} /></div>
           </div>
         </div>
 
@@ -452,7 +463,7 @@ export function ProformaInvoice() {
                     <Header />
                     {n === 0 ? <Parties f={f} /> : <ContStrip f={f} />}
                     {(pg.rows.length > 0 || pg.totals) && <ItemsTable f={f} totals={totals} rows={pg.rows} showTotals={pg.totals} />}
-                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer notes={f.notes} /></div>}
+                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer notes={f.notes} number={invoiceNo(f)} /></div>}
                   </div>
                 ))}
               </div>

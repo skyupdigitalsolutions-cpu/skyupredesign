@@ -96,20 +96,20 @@ const pageStyle = {
 };
 
 const Header = () => (
-  <div className="flex justify-between items-center mb-4 pt-10 pb-2 px-[60px]">
+  <div className="flex justify-between items-center mb-3 pt-8 pb-1 px-[60px]">
     <h1 className="text-4xl font-extrabold text-black">PROFORMA INVOICE</h1>
     <img src="/images/rbd-logo.webp" className="h-16" alt="Logo" />
   </div>
 );
 
 const Meta = ({ name, value }) => (
-  <div className="text-sm mb-2"><span className="font-semibold">{name}:</span> {value}</div>
+  <div className="text-sm mb-1"><span className="font-semibold">{name}:</span> {value}</div>
 );
 
 function Parties({ f }) {
   return (
     <>
-      <div className="flex justify-between gap-6 mb-4 px-[60px]">
+      <div className="flex justify-between gap-6 mb-3 px-[60px]">
         <div>
           <div className="font-bold text-sm mb-2">FROM:</div>
           <div className="font-bold text-sm">{COMPANY.name}</div>
@@ -123,7 +123,7 @@ function Parties({ f }) {
         </div>
       </div>
 
-      <div className="flex justify-between gap-6 mb-4 px-[60px]">
+      <div className="flex justify-between gap-6 mb-3 px-[60px]">
         <div className="flex-1 min-w-0 break-words">
           <div className="font-bold text-sm mb-2">TO:</div>
           <div className="font-bold text-sm">{f.custName}</div>
@@ -210,12 +210,12 @@ function ItemsTable({ f, totals, from, to, showTotals }) {
 // Terms, bank details and signature: always kept together at the bottom of the last page.
 const Footer = () => (
   <>
-    <div className="px-[60px] pt-3 mb-2">
+    <div className="px-[60px] pt-2 mb-1">
       <div className="font-bold text-sm mb-1">TERMS &amp; CONDITIONS</div>
       {TERMS.map((t, i) => <div key={t} className="text-xs leading-4">{i + 1}. {t}</div>)}
     </div>
     <div className="flex justify-between items-end">
-      <div className="flex-1 pb-6 px-[60px] text-sm">
+      <div className="flex-1 pb-4 px-[60px] text-sm">
         <div className="font-bold mb-1">BANK DETAILS</div>
         <div className="font-bold">{BANK.bankName}</div>
         <div><span className="font-semibold">Account Name:</span> {BANK.accountName}</div>
@@ -223,37 +223,46 @@ const Footer = () => (
         <div><span className="font-semibold">IFSC Code:</span> {BANK.ifsc}</div>
         <div><span className="font-semibold">Branch:</span> {BANK.branch}</div>
       </div>
-      <img src="/images/signature.webp" className="w-[300px]" alt="Thank You" />
+      <img src="/images/signature.webp" className="w-[280px]" alt="Thank You" />
     </div>
   </>
 );
 
-// Decide which services go on which page. Totals and footer stay together on the last page.
+// Fill each A4 page before starting the next: services first, then the totals,
+// then terms + bank details. Only what really doesn't fit moves to the next page.
 function planPages(m) {
   const count = m.items.length;
-  const top = (first) => (first ? m.firstTop : m.contTop) + m.thead;
-  const room = (first, bottom) => PAGE_H - top(first) - bottom - 6;
   const pages = [];
-  let from = 0;
-  for (;;) {
-    const first = pages.length === 0;
-    const rest = m.items.slice(from).reduce((a, b) => a + b, 0);
-    if (rest + m.totals <= room(first, m.footer)) {
-      pages.push({ from, to: count, last: true });
-      return pages;
+  let page, used;
+  const newPage = (from) => {
+    used = (pages.length === 0 ? m.firstTop : m.contTop);
+    page = { from, to: from, totals: false, footer: false };
+    pages.push(page);
+  };
+  const fits = (height) => used + height <= PAGE_H - 4;
+  newPage(0);
+  used += m.thead;
+  m.items.forEach((height, i) => {
+    if (!fits(height) && page.to > page.from) {
+      newPage(i);
+      used += m.thead;
     }
-    let to = from;
-    let used = 0;
-    while (to < count && used + m.items[to] <= room(first, 40)) used += m.items[to++];
-    if (to === count) to -= 1;          // carry one service over, so totals never stand alone
-    if (to <= from) to = from + 1;
-    if (to >= count) {                  // a single very tall service
-      pages.push({ from, to: count, last: false }, { from: count, to: count, last: true });
-      return pages;
-    }
-    pages.push({ from, to, last: false });
-    from = to;
+    used += height;
+    page.to = i + 1;
+  });
+  if (!fits(m.totals)) {
+    // take the last service along, so the totals are never on a page by themselves
+    const carry = page.to - page.from > 1;
+    if (carry) page.to -= 1;
+    newPage(carry ? count - 1 : count);
+    used += m.thead + (carry ? m.items[count - 1] : 0);
+    page.to = count;
   }
+  page.totals = true;
+  used += m.totals;
+  if (!fits(m.footer)) newPage(count);
+  page.footer = true;
+  return pages;
 }
 
 // ── Page: form on the left, live preview on the right ──
@@ -276,7 +285,7 @@ export function ProformaInvoice() {
   const paneRef = useRef(null);
   const docRef = useRef(null);
   const measureRef = useRef(null);
-  const [pages, setPages] = useState([{ from: 0, to: 1, last: true }]);
+  const [pages, setPages] = useState([{ from: 0, to: 1, totals: true, footer: true }]);
 
   // Shrink the A4 preview to fit the pane; the PDF is still captured full size.
   useEffect(() => {
@@ -406,8 +415,8 @@ export function ProformaInvoice() {
                     )}
                     <Header />
                     {n === 0 ? <Parties f={f} /> : <ContStrip f={f} />}
-                    {(pg.to > pg.from || pg.last) && <ItemsTable f={f} totals={totals} from={pg.from} to={pg.to} showTotals={pg.last} />}
-                    {pg.last && <div style={{ marginTop: "auto" }}><Footer /></div>}
+                    {(pg.to > pg.from || pg.totals) && <ItemsTable f={f} totals={totals} from={pg.from} to={pg.to} showTotals={pg.totals} />}
+                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer /></div>}
                   </div>
                 ))}
               </div>

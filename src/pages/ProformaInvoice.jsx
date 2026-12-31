@@ -121,6 +121,7 @@ function Parties({ f }) {
           <div className="text-sm"><span className="font-bold">Phone:</span> {COMPANY.phone}</div>
         </div>
         <div className="text-right text-sm">
+          <div><span className="font-bold">Date:</span> {showDate(f.date)}</div>
           <div><span className="font-bold">GST No:</span> {COMPANY.gstin}</div>
         </div>
       </div>
@@ -135,8 +136,7 @@ function Parties({ f }) {
         </div>
         <div className="grid grid-cols-[auto_auto] gap-x-2 gap-y-1 content-start text-sm text-left">
           {f.sac && <Meta name="HSN/SAC Number" value={f.sac} />}
-          <Meta name="Proforma Invoice No" value={invoiceNo(f)} />
-          <Meta name="Date" value={showDate(f.date)} />
+          <Meta name="PI No" value={invoiceNo(f)} />
           {f.validUntil && <Meta name="Valid Until" value={showDate(f.validUntil)} />}
           {f.placeOfSupply && <Meta name="Place of Supply" value={f.placeOfSupply} />}
         </div>
@@ -148,7 +148,7 @@ function Parties({ f }) {
 // Shown instead of FROM / TO on the following pages
 const ContStrip = ({ f }) => (
   <div className="flex justify-between gap-6 mb-4 px-[60px] text-sm">
-    <div><span className="font-semibold">Proforma Invoice No:</span> {invoiceNo(f)}</div>
+    <div><span className="font-semibold">PI No:</span> {invoiceNo(f)}</div>
     <div className="truncate"><span className="font-semibold">To:</span> {f.custName}</div>
   </div>
 );
@@ -217,7 +217,7 @@ function ItemsTable({ f, totals, rows, showTotals }) {
 }
 
 // Terms, bank details and signature: always kept together at the bottom of the last page.
-const Footer = ({ notes, number }) => (
+const Footer = ({ notes }) => (
   <>
     {notes.trim() && (
       <div className="px-[60px] pt-2 mb-1">
@@ -231,13 +231,12 @@ const Footer = ({ notes, number }) => (
     </div>
     <div className="flex justify-between items-end">
       <div className="flex-1 pb-4 px-[60px] text-sm">
-        <div className="font-bold mb-1">BANK DETAILS</div>
+        <div className="font-bold mb-1">BANK DETAILS FOR PAYMENT</div>
         <div className="font-bold">{BANK.bankName}</div>
         <div><span className="font-semibold">Account Name:</span> {BANK.accountName}</div>
         <div><span className="font-semibold">Account No:</span> {BANK.accountNo}</div>
         <div><span className="font-semibold">IFSC Code:</span> {BANK.ifsc}</div>
         <div><span className="font-semibold">Branch:</span> {BANK.branch}</div>
-        <div><span className="font-semibold">Payment Reference:</span> {number}</div>
         <div><span className="font-semibold">Note:</span> Payment Beyond 30 Days Will Attract 18% Interest</div>
       </div>
       <img src="/images/signature.webp" className="w-[280px]" alt="Thank You" />
@@ -447,7 +446,7 @@ export function ProformaInvoice() {
             <div data-m="first" style={{ display: "flow-root" }}><Header /><Parties f={f} /></div>
             <div data-m="cont" style={{ display: "flow-root" }}><Header /><ContStrip f={f} /></div>
             <ItemsTable f={f} totals={totals} rows={f.items.map((_, i) => ({ i }))} showTotals />
-            <div data-m="footer" style={{ display: "flow-root" }}><Footer notes={f.notes} number={invoiceNo(f)} /></div>
+            <div data-m="footer" style={{ display: "flow-root" }}><Footer notes={f.notes} /></div>
           </div>
         </div>
 
@@ -463,7 +462,7 @@ export function ProformaInvoice() {
                     <Header />
                     {n === 0 ? <Parties f={f} /> : <ContStrip f={f} />}
                     {(pg.rows.length > 0 || pg.totals) && <ItemsTable f={f} totals={totals} rows={pg.rows} showTotals={pg.totals} />}
-                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer notes={f.notes} number={invoiceNo(f)} /></div>}
+                    {pg.footer && <div style={{ marginTop: "auto" }}><Footer notes={f.notes} /></div>}
                   </div>
                 ))}
               </div>

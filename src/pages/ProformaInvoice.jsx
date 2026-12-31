@@ -69,8 +69,9 @@ const financialYear = (iso) => {
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 };
 
-const blankItem = () => ({ desc: "", qty: "1", rate: "" });
-const itemAmount = (it) => round2((parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0));
+const invoiceNo = (f) => `SKYUP/PI/${financialYear(f.date)}/${f.serial}`;
+const blankItem = () => ({ desc: "", qty: "", rate: "" });
+const itemAmount = (it) => round2((it.qty === "" ? 1 : parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0));
 const initialForm = () => ({
   serial: "001", date: todayISO(), validUntil: "", placeOfSupply: "Karnataka",
   custName: "", address: "", gstin: "", contact: "", sac: "",
@@ -95,7 +96,7 @@ const pageStyle = {
 };
 
 const Header = () => (
-  <div className="flex justify-between items-center mb-6 pt-12 pb-3 px-[60px]">
+  <div className="flex justify-between items-center mb-4 pt-10 pb-2 px-[60px]">
     <h1 className="text-4xl font-extrabold text-black">PROFORMA INVOICE</h1>
     <img src="/images/rbd-logo.webp" className="h-16" alt="Logo" />
   </div>
@@ -105,13 +106,10 @@ const Meta = ({ name, value }) => (
   <div className="text-sm mb-2"><span className="font-semibold">{name}:</span> {value}</div>
 );
 
-function Body({ f, totals }) {
-  const { subtotal, cgst, sgst, igst, grand } = totals;
-  const taxRows = f.gstType === "inter" ? [["IGST @ 18%", igst]] : [["CGST @ 9%", cgst], ["SGST @ 9%", sgst]];
-
+function Parties({ f }) {
   return (
     <>
-      <div className="flex justify-between gap-6 mb-6 px-[60px]">
+      <div className="flex justify-between gap-6 mb-4 px-[60px]">
         <div>
           <div className="font-bold text-sm mb-2">FROM:</div>
           <div className="font-bold text-sm">{COMPANY.name}</div>
@@ -125,76 +123,100 @@ function Body({ f, totals }) {
         </div>
       </div>
 
-      <div className="flex justify-between gap-6 mb-8 px-[60px]">
+      <div className="flex justify-between gap-6 mb-4 px-[60px]">
         <div className="flex-1 min-w-0 break-words">
           <div className="font-bold text-sm mb-2">TO:</div>
           <div className="font-bold text-sm">{f.custName}</div>
           <div className="text-sm whitespace-pre-line">{f.address}</div>
           {f.contact && <div className="text-sm"><span className="font-bold">Contact:</span> {f.contact}</div>}
-          <div className="text-sm mt-2"><span className="font-bold">GST No:</span> {f.gstin || "URD"}</div>
+          {f.gstin && <div className="text-sm mt-2"><span className="font-bold">GST No:</span> {f.gstin}</div>}
         </div>
         <div className="text-right min-w-[280px]">
-          <Meta name="Proforma Invoice No" value={`SKYUP/PI/${financialYear(f.date)}/${f.serial}`} />
-          <Meta name="HSN/SAC Number" value={f.sac} />
+          <Meta name="Proforma Invoice No" value={invoiceNo(f)} />
+          {f.sac && <Meta name="HSN/SAC Number" value={f.sac} />}
           <Meta name="Date" value={showDate(f.date)} />
           {f.validUntil && <Meta name="Valid Until" value={showDate(f.validUntil)} />}
-          <Meta name="Place of Supply" value={f.placeOfSupply} />
+          {f.placeOfSupply && <Meta name="Place of Supply" value={f.placeOfSupply} />}
         </div>
-      </div>
-
-      <div className="px-[60px]">
-        <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", textAlign: "center" }}>
-          <thead>
-            <tr style={{ backgroundColor: "#fed7aa" }}>
-              {[["SL.No.", "8%"], ["Description", "40%"], ["Tax Rate", "12%"], ["Qty", "10%"], ["Rate", "15%"], ["Amount", "15%"]].map(([name, width]) => (
-                <th key={name} style={{ border: BORDER, padding: "8px 6px", width }}>{name}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {f.items.map((it, i) => (
-              <tr key={i}>
-                <td style={cell}>{i + 1}</td>
-                <td style={{ ...cell, textAlign: "left", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{it.desc}</td>
-                <td style={cell}>18%</td>
-                <td style={cell}>{it.qty || 0}</td>
-                <td style={cell}>{money(parseFloat(it.rate) || 0)}</td>
-                <td style={{ ...cell, fontWeight: 700 }}>{money(itemAmount(it))}</td>
-              </tr>
-            ))}
-            <tr>
-              <td colSpan={4} style={cell} />
-              <td style={{ ...muted, fontWeight: 500 }}>Total</td>
-              <td style={muted}>{money(subtotal)}</td>
-            </tr>
-            {taxRows.map(([name, value]) => (
-              <tr key={name}>
-                <td colSpan={4} style={cell} />
-                <td style={{ ...muted, fontWeight: 500 }}>{name}</td>
-                <td style={muted}>{money(value)}</td>
-              </tr>
-            ))}
-            <tr style={{ backgroundColor: "#2563eb" }}>
-              <td colSpan={4} style={blue}>{rupeesInWords(grand) || "Zero"} rupees only</td>
-              <td style={{ ...blue, fontWeight: 700 }}>TOTAL</td>
-              <td style={{ ...blue, fontWeight: 700 }}>{money(grand)}</td>
-            </tr>
-          </tbody>
-        </table>
       </div>
     </>
   );
 }
 
-// Terms, bank details and signature: always kept together at the bottom of a page.
+// Shown instead of FROM / TO on the following pages
+const ContStrip = ({ f }) => (
+  <div className="flex justify-between gap-6 mb-4 px-[60px] text-sm">
+    <div><span className="font-semibold">Proforma Invoice No:</span> {invoiceNo(f)}</div>
+    <div className="truncate"><span className="font-semibold">To:</span> {f.custName}</div>
+  </div>
+);
+
+// Items from..to, plus the totals rows on the page that carries them
+function ItemsTable({ f, totals, from, to, showTotals }) {
+  const { subtotal, cgst, sgst, igst, grand } = totals;
+  const taxRows = f.gstType === "inter" ? [["IGST @ 18%", igst]] : [["CGST @ 9%", cgst], ["SGST @ 9%", sgst]];
+  const hasQty = f.items.some((it) => it.qty !== "");
+  const columns = [["SL.No.", "9%"], ["Description", hasQty ? "39%" : "49%"], ["Tax Rate", "12%"],
+    ...(hasQty ? [["Qty", "10%"]] : []), ["Rate", "15%"], ["Amount", "15%"]];
+  const span = columns.length - 2;
+
+  return (
+    <div className="px-[60px]">
+      <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", textAlign: "center" }}>
+        <thead data-m="thead">
+          <tr style={{ backgroundColor: "#fed7aa" }}>
+            {columns.map(([name, width]) => (
+              <th key={name} style={{ border: BORDER, padding: "8px 2px", width, fontSize: 14, whiteSpace: "nowrap" }}>{name}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {f.items.slice(from, to).map((it, n) => (
+            <tr key={from + n} data-m="item">
+              <td style={cell}>{from + n + 1}</td>
+              <td style={{ ...cell, textAlign: "left", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{it.desc}</td>
+              <td style={cell}>18%</td>
+              {hasQty && <td style={cell}>{it.qty}</td>}
+              <td style={cell}>{it.rate !== "" && money(parseFloat(it.rate) || 0)}</td>
+              <td style={{ ...cell, fontWeight: 700 }}>{it.rate !== "" && money(itemAmount(it))}</td>
+            </tr>
+          ))}
+        </tbody>
+        {showTotals && (
+          <tbody data-m="totals">
+            <tr>
+              <td colSpan={span} style={cell} />
+              <td style={{ ...muted, fontWeight: 500 }}>Total</td>
+              <td style={muted}>{money(subtotal)}</td>
+            </tr>
+            {taxRows.map(([name, value]) => (
+              <tr key={name}>
+                <td colSpan={span} style={cell} />
+                <td style={{ ...muted, fontWeight: 500 }}>{name}</td>
+                <td style={muted}>{money(value)}</td>
+              </tr>
+            ))}
+            <tr style={{ backgroundColor: "#2563eb" }}>
+              <td colSpan={span} style={blue}>{rupeesInWords(grand) || "Zero"} rupees only</td>
+              <td style={{ ...blue, fontWeight: 700 }}>TOTAL</td>
+              <td style={{ ...blue, fontWeight: 700 }}>{money(grand)}</td>
+            </tr>
+          </tbody>
+        )}
+      </table>
+    </div>
+  );
+}
+
+// Terms, bank details and signature: always kept together at the bottom of the last page.
 const Footer = () => (
   <>
-    <div className="px-[60px] pt-4 mb-4">
+    <div className="px-[60px] pt-3 mb-2">
       <div className="font-bold text-sm mb-1">TERMS &amp; CONDITIONS</div>
-      {TERMS.map((t, i) => <div key={t} className="text-xs leading-5">{i + 1}. {t}</div>)}
+      {TERMS.map((t, i) => <div key={t} className="text-xs leading-4">{i + 1}. {t}</div>)}
     </div>
-    <div className="flex justify-between">
-      <div className="flex-1 py-2 px-[60px] text-sm">
+    <div className="flex justify-between items-end">
+      <div className="flex-1 pb-6 px-[60px] text-sm">
         <div className="font-bold mb-1">BANK DETAILS</div>
         <div className="font-bold">{BANK.bankName}</div>
         <div><span className="font-semibold">Account Name:</span> {BANK.accountName}</div>
@@ -202,12 +224,38 @@ const Footer = () => (
         <div><span className="font-semibold">IFSC Code:</span> {BANK.ifsc}</div>
         <div><span className="font-semibold">Branch:</span> {BANK.branch}</div>
       </div>
-      <div className="pt-6">
-        <img src="/images/signature.webp" className="w-[325px]" alt="Thank You" />
-      </div>
+      <img src="/images/signature.webp" className="w-[300px]" alt="Thank You" />
     </div>
   </>
 );
+
+// Decide which services go on which page. Totals and footer stay together on the last page.
+function planPages(m) {
+  const count = m.items.length;
+  const top = (first) => (first ? m.firstTop : m.contTop) + m.thead;
+  const room = (first, bottom) => PAGE_H - top(first) - bottom - 6;
+  const pages = [];
+  let from = 0;
+  for (;;) {
+    const first = pages.length === 0;
+    const rest = m.items.slice(from).reduce((a, b) => a + b, 0);
+    if (rest + m.totals <= room(first, m.footer)) {
+      pages.push({ from, to: count, last: true });
+      return pages;
+    }
+    let to = from;
+    let used = 0;
+    while (to < count && used + m.items[to] <= room(first, 40)) used += m.items[to++];
+    if (to === count) to -= 1;          // carry one service over, so totals never stand alone
+    if (to <= from) to = from + 1;
+    if (to >= count) {                  // a single very tall service
+      pages.push({ from, to: count, last: false }, { from: count, to: count, last: true });
+      return pages;
+    }
+    pages.push({ from, to, last: false });
+    from = to;
+  }
+}
 
 // ── Page: form on the left, live preview on the right ──
 const input = "w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500";
@@ -228,11 +276,8 @@ export function ProformaInvoice() {
   const [docHeight, setDocHeight] = useState(1122);
   const paneRef = useRef(null);
   const docRef = useRef(null);
-  const page1Ref = useRef(null);
-  const page2Ref = useRef(null);
-  const bodyRef = useRef(null);
-  const footerRef = useRef(null);
-  const [twoPages, setTwoPages] = useState(false);
+  const measureRef = useRef(null);
+  const [pages, setPages] = useState([{ from: 0, to: 1, last: true }]);
 
   // Shrink the A4 preview to fit the pane; the PDF is still captured full size.
   useEffect(() => {
@@ -264,24 +309,28 @@ export function ProformaInvoice() {
   const igst = inter ? round2(subtotal * 0.18) : 0;
   const totals = { subtotal, cgst, sgst, igst, grand: round2(subtotal + cgst + sgst + igst) };
 
-  // If everything doesn't fit on one A4 page, terms and bank details move to page 2.
+  // Measure a hidden full copy, then split it into A4 pages.
   useLayoutEffect(() => {
-    const check = () => {
-      if (bodyRef.current && footerRef.current) {
-        setTwoPages(bodyRef.current.offsetHeight + footerRef.current.offsetHeight > PAGE_H);
-      }
+    const measure = () => {
+      const root = measureRef.current;
+      if (!root) return;
+      const h = (name) => root.querySelector(`[data-m="${name}"]`).getBoundingClientRect().height;
+      const next = planPages({
+        firstTop: h("first"), contTop: h("cont"), thead: h("thead"), totals: h("totals"), footer: h("footer"),
+        items: [...root.querySelectorAll('[data-m="item"]')].map((el) => el.getBoundingClientRect().height),
+      });
+      setPages((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     };
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(bodyRef.current);
-    ro.observe(footerRef.current);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(measureRef.current);
     return () => ro.disconnect();
-  }, [twoPages]);
+  }, [f]);
 
   const download = async () => {
     setDownloading(true);
     try {
-      await generatePDF([page1Ref.current, page2Ref.current], `SKYUP/PI/${financialYear(f.date)}/${f.serial}`, { pageWidth: 210 });
+      await generatePDF([...docRef.current.querySelectorAll("[data-page]")], invoiceNo(f), { pageWidth: 210 });
     } finally {
       setDownloading(false);
     }
@@ -322,7 +371,7 @@ export function ProformaInvoice() {
               </div>
               <Field title="Description"><textarea rows={2} className={input} value={it.desc} onChange={setItem(i, "desc")} /></Field>
               <div className="grid grid-cols-2 gap-x-3">
-                <Field title="Qty"><input type="number" min="0" className={input} value={it.qty} onChange={setItem(i, "qty")} /></Field>
+                <Field title="Qty (optional)"><input type="number" min="0" className={input} value={it.qty} onChange={setItem(i, "qty")} /></Field>
                 <Field title="Rate (₹, before GST)"><input type="number" min="0" step="0.01" className={input} value={it.rate} onChange={setItem(i, "rate")} /></Field>
               </div>
             </div>
@@ -338,22 +387,30 @@ export function ProformaInvoice() {
           </Field>
         </div>
 
+        <div aria-hidden="true" style={{ position: "fixed", left: 0, top: 0, width: 0, height: 0, overflow: "hidden", visibility: "hidden" }}>
+          <div ref={measureRef} style={{ width: 794, color: "#000", fontFamily: "Arial, sans-serif" }}>
+            <div data-m="first" style={{ display: "flow-root" }}><Header /><Parties f={f} /></div>
+            <div data-m="cont" style={{ display: "flow-root" }}><Header /><ContStrip f={f} /></div>
+            <ItemsTable f={f} totals={totals} from={0} to={f.items.length} showTotals />
+            <div data-m="footer" style={{ display: "flow-root" }}><Footer /></div>
+          </div>
+        </div>
+
         <div ref={paneRef} className="flex-1 p-4 lg:overflow-auto">
           <div style={{ width: 794 * scale, height: docHeight * scale, margin: "0 auto", overflow: "hidden" }}>
             <div style={{ transform: `scale(${scale})`, transformOrigin: "top left", width: 794 }}>
               <div ref={docRef}>
-                <div ref={page1Ref} style={pageStyle}>
-                  <div ref={bodyRef} style={{ display: "flow-root" }}><Header /><Body f={f} totals={totals} /></div>
-                  {!twoPages && (
-                    <div ref={footerRef} style={{ marginTop: "auto" }}><Footer /></div>
-                  )}
-                </div>
-                {twoPages && (
-                  <div ref={page2Ref} style={{ ...pageStyle, marginTop: 16 }}>
+                {pages.map((pg, n) => (
+                  <div key={n} data-page style={{ ...pageStyle, position: "relative", marginTop: n ? 16 : 0 }}>
+                    {pages.length > 1 && (
+                      <div style={{ position: "absolute", top: 16, right: 60, fontSize: 11, color: "#6b7280" }}>Page {n + 1} of {pages.length}</div>
+                    )}
                     <Header />
-                    <div ref={footerRef} style={{ marginTop: "auto" }}><Footer /></div>
+                    {n === 0 ? <Parties f={f} /> : <ContStrip f={f} />}
+                    {(pg.to > pg.from || pg.last) && <ItemsTable f={f} totals={totals} from={pg.from} to={pg.to} showTotals={pg.last} />}
+                    {pg.last && <div style={{ marginTop: "auto" }}><Footer /></div>}
                   </div>
-                )}
+                ))}
               </div>
             </div>
           </div>

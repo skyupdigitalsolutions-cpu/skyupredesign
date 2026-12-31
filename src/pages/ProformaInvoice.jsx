@@ -83,6 +83,7 @@ const initialForm = () => ({
 const BORDER = "1px solid #2b2b2b";
 const BORDER_BLUE = "1px solid #1e40af";
 const PAGE_H = 1122; // A4 height at 794px width
+const LINE_H = 24;   // one line of a service description
 
 const cell = { border: BORDER, padding: "6px 6px" };
 const blue = { border: BORDER_BLUE, padding: "6px 6px", color: "white", fontSize: 14 };
@@ -152,7 +153,7 @@ const ContStrip = ({ f }) => (
 );
 
 // Items from..to, plus the totals rows on the page that carries them
-function ItemsTable({ f, totals, from, to, showTotals }) {
+function ItemsTable({ f, totals, rows, showTotals }) {
   const { subtotal, cgst, sgst, igst, grand } = totals;
   const taxRows = f.gstType === "inter" ? [["IGST @ 18%", igst]] : [["CGST @ 9%", cgst], ["SGST @ 9%", sgst]];
   const hasQty = f.items.some((it) => it.qty !== "");
@@ -171,16 +172,23 @@ function ItemsTable({ f, totals, from, to, showTotals }) {
           </tr>
         </thead>
         <tbody>
-          {f.items.slice(from, to).map((it, n) => (
-            <tr key={from + n} data-m="item">
-              <td style={cell}>{from + n + 1}</td>
-              <td style={{ ...cell, textAlign: "left", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{it.desc}</td>
-              <td style={cell}>18%</td>
-              {hasQty && <td style={cell}>{it.qty}</td>}
-              <td style={cell}>{it.rate !== "" && money(parseFloat(it.rate) || 0)}</td>
-              <td style={{ ...cell, fontWeight: 700 }}>{it.rate !== "" && money(itemAmount(it))}</td>
-            </tr>
-          ))}
+          {rows.map(({ i, start = 0, end }) => {
+            const it = f.items[i];
+            if (!it) return null;
+            const head = start === 0; // later parts of a split service show only the text
+            return (
+              <tr key={`${i}-${start}`} data-m="item">
+                <td style={cell}>{head && i + 1}</td>
+                <td data-m="desc" style={{ ...cell, textAlign: "left", whiteSpace: "pre-wrap", wordBreak: "break-word", lineHeight: `${LINE_H}px` }}>
+                  {it.desc.slice(start, end).replace(/\n$/, "")}
+                </td>
+                <td style={cell}>{head && "18%"}</td>
+                {hasQty && <td style={cell}>{head && it.qty}</td>}
+                <td style={cell}>{head && it.rate !== "" && money(parseFloat(it.rate) || 0)}</td>
+                <td style={{ ...cell, fontWeight: 700 }}>{head && it.rate !== "" && money(itemAmount(it))}</td>
+              </tr>
+            );
+          })}
         </tbody>
         {showTotals && (
           <tbody data-m="totals">
@@ -228,39 +236,65 @@ const Footer = () => (
   </>
 );
 
-// Fill each A4 page before starting the next: services first, then the totals,
-// then terms + bank details. Only what really doesn't fit moves to the next page.
+// Character positions where each visual line of a description starts
+function lineStarts(cellEl) {
+  const node = [...cellEl.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+  if (!node) return [0];
+  const starts = [0];
+  const range = document.createRange();
+  let lastTop = null;
+  for (let k = 0; k < node.length; k++) {
+    range.setStart(node, k);
+    range.setEnd(node, k + 1);
+    const rects = range.getClientRects();
+    if (!rects.length) continue;
+    const top = rects[rects.length - 1].top;
+    if (lastTop !== null && top - lastTop > 5) starts.push(k);
+    if (lastTop === null || top > lastTop) lastTop = top;
+  }
+  return starts;
+}
+
+// Fill each A4 page to the bottom before starting the next: services (a long
+// description continues on the next page), then totals, then terms + bank details.
 function planPages(m) {
-  const count = m.items.length;
+  const limit = PAGE_H - 4;
   const pages = [];
   let page, used;
-  const newPage = (from) => {
+  const newPage = () => {
     used = (pages.length === 0 ? m.firstTop : m.contTop);
-    page = { from, to: from, totals: false, footer: false };
+    page = { rows: [], totals: false, footer: false };
     pages.push(page);
   };
-  const fits = (height) => used + height <= PAGE_H - 4;
-  newPage(0);
+  newPage();
   used += m.thead;
-  m.items.forEach((height, i) => {
-    if (!fits(height) && page.to > page.from) {
-      newPage(i);
-      used += m.thead;
+
+  m.items.forEach(({ height, starts }, i) => {
+    const lines = starts.length;
+    const padding = Math.max(0, height - lines * LINE_H);
+    let done = 0;
+    while (done < lines) {
+      let take = Math.min(lines - done, Math.floor((limit - used - padding) / LINE_H));
+      if (take < 1 && page.rows.length === 0) take = 1;
+      if (take >= 1) {
+        page.rows.push({ i, start: starts[done], end: starts[done + take] });
+        used += padding + take * LINE_H;
+        done += take;
+      }
+      if (done < lines) {
+        newPage();
+        used += m.thead;
+      }
     }
-    used += height;
-    page.to = i + 1;
   });
-  if (!fits(m.totals)) {
-    // take the last service along, so the totals are never on a page by themselves
-    const carry = page.to - page.from > 1;
-    if (carry) page.to -= 1;
-    newPage(carry ? count - 1 : count);
-    used += m.thead + (carry ? m.items[count - 1] : 0);
-    page.to = count;
+
+  if (used + m.totals > limit) {
+    newPage();
+    used += m.thead;
   }
   page.totals = true;
   used += m.totals;
-  if (!fits(m.footer)) newPage(count);
+  if (used + m.footer > limit) newPage();
   page.footer = true;
   return pages;
 }
@@ -285,7 +319,7 @@ export function ProformaInvoice() {
   const paneRef = useRef(null);
   const docRef = useRef(null);
   const measureRef = useRef(null);
-  const [pages, setPages] = useState([{ from: 0, to: 1, totals: true, footer: true }]);
+  const [pages, setPages] = useState([{ rows: [{ i: 0 }], totals: true, footer: true }]);
 
   // Shrink the A4 preview to fit the pane; the PDF is still captured full size.
   useEffect(() => {
@@ -325,7 +359,10 @@ export function ProformaInvoice() {
       const h = (name) => root.querySelector(`[data-m="${name}"]`).getBoundingClientRect().height;
       const next = planPages({
         firstTop: h("first"), contTop: h("cont"), thead: h("thead"), totals: h("totals"), footer: h("footer"),
-        items: [...root.querySelectorAll('[data-m="item"]')].map((el) => el.getBoundingClientRect().height),
+        items: [...root.querySelectorAll('[data-m="item"]')].map((el) => ({
+          height: el.getBoundingClientRect().height,
+          starts: lineStarts(el.querySelector('[data-m="desc"]')),
+        })),
       });
       setPages((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
     };
@@ -399,7 +436,7 @@ export function ProformaInvoice() {
           <div ref={measureRef} style={{ width: 794, color: "#000", fontFamily: "Arial, sans-serif" }}>
             <div data-m="first" style={{ display: "flow-root" }}><Header /><Parties f={f} /></div>
             <div data-m="cont" style={{ display: "flow-root" }}><Header /><ContStrip f={f} /></div>
-            <ItemsTable f={f} totals={totals} from={0} to={f.items.length} showTotals />
+            <ItemsTable f={f} totals={totals} rows={f.items.map((_, i) => ({ i }))} showTotals />
             <div data-m="footer" style={{ display: "flow-root" }}><Footer /></div>
           </div>
         </div>
@@ -415,7 +452,7 @@ export function ProformaInvoice() {
                     )}
                     <Header />
                     {n === 0 ? <Parties f={f} /> : <ContStrip f={f} />}
-                    {(pg.to > pg.from || pg.totals) && <ItemsTable f={f} totals={totals} from={pg.from} to={pg.to} showTotals={pg.totals} />}
+                    {(pg.rows.length > 0 || pg.totals) && <ItemsTable f={f} totals={totals} rows={pg.rows} showTotals={pg.totals} />}
                     {pg.footer && <div style={{ marginTop: "auto" }}><Footer /></div>}
                   </div>
                 ))}

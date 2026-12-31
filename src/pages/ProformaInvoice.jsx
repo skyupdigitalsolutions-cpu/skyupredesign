@@ -68,7 +68,7 @@ const financialYear = (iso) => {
   return `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 };
 
-const invoiceNo = (f) => `SKYUP/SDS/PI/${financialYear(f.date)}/${f.serial}`;
+const invoiceNo = (f) => `SDS/PI/${financialYear(f.date)}/${f.serial}`;
 const blankItem = () => ({ desc: "", qty: "", rate: "" });
 const itemAmount = (it) => round2((it.qty === "" ? 1 : parseFloat(it.qty) || 0) * (parseFloat(it.rate) || 0));
 const initialForm = () => ({

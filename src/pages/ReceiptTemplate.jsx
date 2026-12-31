@@ -253,7 +253,7 @@ const BankBlock = ({ data, onImgLoad }) => (
 const TableHead = () => (
   <thead data-m="thead">
     <tr style={{ backgroundColor: "#fed7aa" }}>
-      <th style={{ border: BORDER, padding: "8px 6px", width: "8%" }}>SL.No.</th>
+      <th style={{ border: BORDER, padding: "8px 1px", width: "8%", fontSize: 13, whiteSpace: "nowrap" }}>SL.No.</th>
       <th style={{ border: BORDER, padding: "8px 6px", width: "40%" }}>Description</th>
       <th style={{ border: BORDER, padding: "8px 6px", width: "12%" }}>Tax Rate</th>
       <th style={{ border: BORDER, padding: "8px 6px", width: "10%" }}>Qty</th>

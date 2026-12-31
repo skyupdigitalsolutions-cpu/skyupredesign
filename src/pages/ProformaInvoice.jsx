@@ -185,13 +185,12 @@ function ItemsTable({ f, totals, from, to, showTotals }) {
         {showTotals && (
           <tbody data-m="totals">
             <tr>
-              <td colSpan={span} style={cell} />
+              <td colSpan={span} rowSpan={taxRows.length + 1} style={cell} />
               <td style={{ ...muted, fontWeight: 500 }}>Total</td>
               <td style={muted}>{money(subtotal)}</td>
             </tr>
             {taxRows.map(([name, value]) => (
               <tr key={name}>
-                <td colSpan={span} style={cell} />
                 <td style={{ ...muted, fontWeight: 500 }}>{name}</td>
                 <td style={muted}>{money(value)}</td>
               </tr>
